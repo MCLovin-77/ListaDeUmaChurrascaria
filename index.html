@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Churrascaria - Gerenciador de Cortes</title>
+    <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <h1>🔥 Gerenciador de Cortes de Churrascaria</h1>
+                <div class="user-section">
+                    <input type="text" id="nomeUsuario" placeholder="Digite seu nome" class="input-usuario">
+                    <button onclick="definirUsuario()" class="btn-usuario">Entrar</button>
+                    <span id="usuarioAtual" class="usuario-atual"></span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Formulário de Adição -->
+            <section class="form-section">
+                <h2>Adicionar Novo Corte</h2>
+                <form id="formCorte" onsubmit="adicionarCorte(event)">
+                    <div class="form-group">
+                        <label for="nomeCorte">Nome do Corte:</label>
+                        <input type="text" id="nomeCorte" placeholder="Ex: Picanha, Costela, Alcatra..." required>
+                    </div>
+                    <div class="form-group">
+                        <label for="descricaoCorte">Descrição:</label>
+                        <textarea id="descricaoCorte" placeholder="Descreva as características do corte..." rows="3"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="precoCorte">Preço (R$):</label>
+                        <input type="number" id="precoCorte" placeholder="Ex: 89.90" step="0.01" required>
+                    </div>
+                    <button type="submit" class="btn-adicionar">+ Adicionar Corte</button>
+                </form>
+            </section>
+
+            <!-- Lista de Cortes -->
+            <section class="cortes-section">
+                <h2>Meus Cortes</h2>
+                <div id="listaCortes" class="cortes-grid">
+                    <div class="vazio-mensagem">
+                        <p>Nenhum corte adicionado ainda. Crie seu primeiro corte! 🥩</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal de Carregamento -->
+    <div id="modalCarregamento" class="modal">
+        <div class="modal-content">
+            <div class="spinner"></div>
+            <p>Buscando imagem...</p>
+        </div>
+    </div>
+
+    <!-- Modal de Seleção de Imagem -->
+    <div id="modalImagem" class="modal">
+        <div class="modal-content modal-imagem-content">
+            <h3>Alterar Imagem do Corte</h3>
+            <div id="galeriaImagens" class="galeria-imagens"></div>
+            <div class="modal-acoes">
+                <button onclick="fecharModalImagem()" class="btn-modal-cancelar">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
