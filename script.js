@@ -96,19 +96,24 @@ let usuarioAtual = null;
 let corteEmEdicaoImagem = null;
 
 // Inicializar a página
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+    // Validar e podar imagens padrão e armazenadas
+    await validarImagensPadrao();
+
     carregarUsuario();
+    await limparImagensQuebradasStorage();
+
     if (usuarioAtual) {
         carregarCortes();
     }
-    
+
     // Fechar modal ao clicar fora
     document.getElementById('modalImagem').addEventListener('click', (e) => {
         if (e.target.id === 'modalImagem') {
             fecharModalImagem();
         }
     });
-    
+
     // Fechar modal ao pressionar ESC
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
@@ -224,13 +229,114 @@ async function obterImagemCorte(nomeCorte) {
 // Verificar se uma URL de imagem funciona
 function verificarImagemUrl(url) {
     return new Promise((resolve) => {
+        const CACHE_KEY = 'cacheImagens';
+        const TTL = 24 * 60 * 60 * 1000; // 24 horas
+
+        try {
+            const raw = localStorage.getItem(CACHE_KEY);
+            const cache = raw ? JSON.parse(raw) : {};
+            const entry = cache[url];
+            const now = Date.now();
+            if (entry && (now - entry.ts) < TTL) {
+                resolve(!!entry.ok);
+                return;
+            }
+        } catch (e) {
+            // falhou ao ler cache, continuará para verificar online
+        }
+
         const img = new Image();
-        img.onload = () => resolve(true);
-        img.onerror = () => resolve(false);
+        let finished = false;
+
+        const finalizar = (ok) => {
+            if (finished) return;
+            finished = true;
+            try {
+                const raw = localStorage.getItem(CACHE_KEY);
+                const cache = raw ? JSON.parse(raw) : {};
+                cache[url] = { ok: !!ok, ts: Date.now() };
+                try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch (e) { /* quota */ }
+            } catch (e) { /* ignore */ }
+            resolve(!!ok);
+        };
+
+        img.onload = () => finalizar(true);
+        img.onerror = () => finalizar(false);
         img.src = url;
+
         // Timeout de 5 segundos
-        setTimeout(() => resolve(false), 5000);
+        setTimeout(() => finalizar(false), 5000);
     });
+}
+
+// Verifica todas as URLs nas imagensPadroes e remove as que não funcionam
+async function validarImagensPadrao() {
+    try {
+        for (const [chave, urls] of Object.entries(imagensPadroes)) {
+            if (!Array.isArray(urls) || urls.length === 0) continue;
+            const boas = [];
+            for (const url of urls) {
+                try {
+                    const ok = await verificarImagemUrl(url);
+                    if (ok) boas.push(url);
+                } catch (e) {
+                    // ignore
+                }
+            }
+            if (boas.length !== urls.length) {
+                imagensPadroes[chave] = boas;
+                console.log(`imagensPadroes[${chave}] podadas: ${boas.length} restantes`);
+            }
+        }
+    } catch (e) {
+        console.error('Erro ao validar imagensPadroes:', e);
+    }
+}
+
+// Varre o localStorage por chaves 'cortes_*' e remove imagens quebradas de cada corte
+async function limparImagensQuebradasStorage() {
+    try {
+        const keys = [];
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith('cortes_')) keys.push(k);
+        }
+
+        for (const key of keys) {
+            let cortes = JSON.parse(localStorage.getItem(key) || '[]');
+            let mudou = false;
+            for (const corte of cortes) {
+                if (!corte) continue;
+                if (!Array.isArray(corte.imagens)) corte.imagens = corte.imagem ? [corte.imagem] : [];
+                const novas = [];
+                for (const url of corte.imagens) {
+                    try {
+                        const ok = await verificarImagemUrl(url);
+                        if (ok) novas.push(url);
+                    } catch (e) {
+                        // ignore
+                    }
+                }
+
+                if (novas.length === 0) {
+                    const tentativa = await obterImagemCorte(corte.nome).catch(() => null);
+                    if (tentativa) novas.push(tentativa);
+                }
+
+                if (JSON.stringify(novas) !== JSON.stringify(corte.imagens)) {
+                    corte.imagens = novas;
+                    corte.imagem = novas[0] || '';
+                    mudou = true;
+                }
+            }
+            if (mudou) {
+                localStorage.setItem(key, JSON.stringify(cortes));
+                console.log(`LocalStorage ${key} atualizado para remover imagens quebradas`);
+            }
+        }
+    } catch (e) {
+        console.error('Erro ao limpar imagens quebradas do storage:', e);
+    }
 }
 
 // Buscar imagem no Unsplash com termo específico
